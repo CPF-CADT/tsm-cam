@@ -248,9 +248,10 @@ def _solve_route(
     quantum_run = None
     quantum_ms = 0.0
     classical_solver_ms = 0.0
-    if solver == "quantum":
+    if solver in ("quantum", "quantum_error"):
         result = solve_qaoa(
             distances, gamma=request.gamma, beta=request.beta, shots=request.shots, fresh=fresh_quantum,
+            with_error=solver == "quantum_error",
         )
         if result.tour is None:
             raise HTTPException(
@@ -272,7 +273,7 @@ def _solve_route(
             cached=result.cached,
         )
         message = (
-            "QAOA selected the most frequently measured tour"
+            ("Noisy QAOA with ZNE selected the mitigated most likely tour" if solver == "quantum_error" else "Ideal QAOA selected the most frequently measured tour")
             if result.layers else "Sampled the only possible tour on one qubit"
         )
     else:
@@ -303,8 +304,8 @@ def _solve_route(
         top_measurements=dict(sorted(counts.items(), key=lambda item: item[1], reverse=True)[:10]),
         quantum_run=quantum_run,
         winner=solver,
-        quantum_ordered_names=ordered_names if solver == "quantum" else [],
-        quantum_distance_meters=route["distance"] if solver == "quantum" else None,
+        quantum_ordered_names=ordered_names if solver in ("quantum", "quantum_error") else [],
+        quantum_distance_meters=route["distance"] if solver in ("quantum", "quantum_error") else None,
         quantum_bitstring=selected_bitstring,
         classical_ordered_names=ordered_names if solver == "classical" else [],
         classical_distance_meters=route["distance"] if solver == "classical" else None,
@@ -348,9 +349,10 @@ def compare_routes(request: RouteComparisonRequest):
             results[solver] = SolverComparisonResult(solver=solver, error="The solver could not complete this route.")
 
     gap = None
-    if "classical" in results and "quantum" in results:
+    quantum_key = next((key for key in ("quantum", "quantum_error") if key in results), None)
+    if "classical" in results and quantum_key:
         classical = results["classical"].route
-        quantum = results["quantum"].route
+        quantum = results[quantum_key].route
         if classical and quantum:
             exact = classical.distance_meters
             sampled = quantum.distance_meters

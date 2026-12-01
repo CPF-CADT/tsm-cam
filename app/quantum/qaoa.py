@@ -15,6 +15,7 @@ from qiskit.quantum_info import Operator, SparsePauliOp
 from qiskit.transpiler import generate_preset_pass_manager
 from qiskit_aer import AerSimulator
 from qiskit_aer.primitives import SamplerV2
+from qiskit_aer.noise import NoiseModel, depolarizing_error
 from qiskit_algorithms.optimizers import COBYLA
 from qiskit_optimization import QuadraticProgram
 from qiskit_optimization.applications import Tsp
@@ -135,10 +136,11 @@ def solve_qaoa(
     gamma: float,
     config: QAOAConfig = QAOA_CONFIG,
     fresh: bool = False,
+    with_error: bool = False,
 ) -> QAOAResult:
     """Sample a closed tour or reuse a result for identical seeded inputs."""
     matrix = tuple(tuple(row) for row in distance_matrix)
-    key = (matrix, shots, beta, gamma, config)
+    key = (matrix, shots, beta, gamma, config, with_error)
     if not fresh:
         with _cache_lock:
             result = _result_cache.get(key)
@@ -147,7 +149,7 @@ def solve_qaoa(
                 return replace(result, tour=result.tour.copy(), counts=result.counts.copy(),
                                compute_ms=0.0, cached=True)
 
-    result = _run_qaoa(matrix, shots=shots, beta=beta, gamma=gamma, config=config)
+    result = _run_qaoa(matrix, shots=shots, beta=beta, gamma=gamma, config=config, with_error=with_error)
     if result.tour is not None:
         with _cache_lock:
             _result_cache[key] = replace(result, tour=result.tour.copy(), counts=result.counts.copy())
@@ -157,7 +159,43 @@ def solve_qaoa(
     return result
 
 
-def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConfig) -> QAOAResult:
+def _make_noise_model():
+    model = NoiseModel()
+    model.add_all_qubit_quantum_error(depolarizing_error(0.0002, 1), ["u1", "u2", "u3", "h", "x", "sx", "rz", "rx", "ry"])
+    model.add_all_qubit_quantum_error(depolarizing_error(0.0008, 2), ["cx", "rzz", "rxx", "ryy", "crx", "cry", "rzx", "cp", "crz"])
+    return model
+
+
+def _fold_circuit(circuit, factor):
+    """Apply local unitary folding G -> G G† G to amplify gate noise."""
+    if factor < 1 or factor % 2 == 0:
+        raise ValueError("ZNE factors must be positive odd integers")
+    folded = QuantumCircuit(circuit.num_qubits, circuit.num_clbits)
+    for instruction in circuit.data:
+        op = instruction.operation
+        qubits = [folded.qubits[circuit.find_bit(q).index] for q in instruction.qubits]
+        clbits = [folded.clbits[circuit.find_bit(c).index] for c in instruction.clbits]
+        if op.name in {"measure", "barrier", "reset", "delay"}:
+            folded.append(op, qubits, clbits)
+            continue
+        inverse = op.inverse()
+        for repetition in range(factor):
+            folded.append(op if repetition % 2 == 0 else inverse, qubits, clbits)
+    return folded
+
+
+def _zne_select(counts_by_factor, shots, destinations):
+    """Select the valid bitstring with the largest Richardson estimate at zero noise."""
+    weights = {1: 15 / 8, 3: -5 / 4, 5: 3 / 8}
+    scores = {}
+    for state in set().union(*(counts for counts in counts_by_factor.values())):
+        if decode_tour(state, destinations) is not None:
+            estimate = sum(weights[f] * counts_by_factor[f].get(state, 0) / shots for f in weights)
+            scores[state] = max(0.0, float(estimate))
+    return max(scores, key=scores.get, default="")
+
+
+def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConfig, with_error: bool = False) -> QAOAResult:
     """Run QAOA and select the most frequent final measurement."""
     distances = np.asarray(matrix, dtype=float)
     if distances.ndim != 2 or distances.shape[0] != distances.shape[1] or len(distances) < 2:
@@ -169,7 +207,8 @@ def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConf
     for position in range(destinations):
         initial_state.x((destinations - 1 - position) * destinations + position)
 
-    backend = AerSimulator(max_parallel_threads=config.max_parallel_threads)
+    noise_model = _make_noise_model() if with_error else None
+    backend = AerSimulator(noise_model=noise_model, max_parallel_threads=config.max_parallel_threads)
     layers = 0
     evaluations = 0
     optimization_ms = 0.0
@@ -180,7 +219,7 @@ def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConf
         sampler = SamplerV2(
             default_shots=shots,
             seed=config.seed,
-            options={"backend_options": {"max_parallel_threads": config.max_parallel_threads}},
+            options={"backend_options": {"max_parallel_threads": config.max_parallel_threads, **({"noise_model": noise_model} if noise_model else {})}},
         )
 
         def record_evaluation(*_):
@@ -209,8 +248,20 @@ def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConf
     # A single destination has one feasible assignment, so sample the initial X state.
     circuit.measure_all()
     compiled = transpile(circuit, backend, seed_transpiler=config.seed)
-    counts = backend.run(compiled, shots=shots, seed_simulator=config.seed).result().get_counts()
-    bitstring = max(counts, key=counts.get, default="")
+    if with_error:
+        counts_by_factor = {
+            factor: backend.run(
+                _fold_circuit(compiled, factor),
+                shots=shots,
+                seed_simulator=config.seed + factor,
+            ).result().get_counts()
+            for factor in (1, 3, 5)
+        }
+        counts = counts_by_factor[1]
+        bitstring = _zne_select(counts_by_factor, shots, destinations)
+    else:
+        counts = backend.run(compiled, shots=shots, seed_simulator=config.seed).result().get_counts()
+        bitstring = max(counts, key=counts.get, default="")
     tour = decode_tour(bitstring, destinations)
     compute_ms = optimization_ms + (perf_counter() - started) * 1000
     return QAOAResult(tour, bitstring, counts, layers, qubits, evaluations, compute_ms)
