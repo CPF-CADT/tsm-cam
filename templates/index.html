@@ -43,7 +43,8 @@
         <header class="solver-header">
           <select id="left-solver" class="solver-picker" form="route-form" aria-label="First algorithm">
             <option value="classical" selected>Classical (Held–Karp)</option>
-            <option value="quantum">Quantum (QAOA)</option>
+            <option value="quantum">Quantum (QAOA · Ideal)</option>
+            <option value="quantum_noisy">Quantum (QAOA · With noise)</option>
           </select>
         </header>
         <div id="left-map" class="map" aria-label="Left route map"></div>
@@ -53,7 +54,8 @@
         <header class="solver-header">
           <select id="right-solver" class="solver-picker" form="route-form" aria-label="Second algorithm">
             <option value="classical">Classical (Held–Karp)</option>
-            <option value="quantum" selected>Quantum (QAOA)</option>
+            <option value="quantum" selected>Quantum (QAOA · Ideal)</option>
+            <option value="quantum_noisy">Quantum (QAOA · With noise)</option>
           </select>
         </header>
         <div id="right-map" class="map" aria-label="Right route map"></div>
@@ -63,6 +65,6 @@
   </main>
   <datalist id="place-options"></datalist>
   <script src="/static/vendor/leaflet/leaflet.js"></script>
-  <script type="module" src="/static/scripts/app.js?v=20261128-17"></script>
+  <script type="module" src="/static/scripts/app.js?v=20261201-1"></script>
 </body>
 </html>

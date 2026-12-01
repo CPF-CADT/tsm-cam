@@ -14,6 +14,7 @@ from qiskit.circuit.library import PauliEvolutionGate
 from qiskit.quantum_info import Operator, SparsePauliOp
 from qiskit.transpiler import generate_preset_pass_manager
 from qiskit_aer import AerSimulator
+from qiskit_aer.noise import NoiseModel, depolarizing_error
 from qiskit_aer.primitives import SamplerV2
 from qiskit_algorithms.optimizers import COBYLA
 from qiskit_optimization import QuadraticProgram
@@ -127,6 +128,18 @@ def decode_tour(bitstring: str, destinations: int) -> list[int] | None:
     return [0, *order, 0]
 
 
+def build_noise_model(config: QAOAConfig = QAOA_CONFIG) -> NoiseModel:
+    """Synthetic depolarizing gate noise; measurement/readout remains ideal."""
+    model = NoiseModel()
+    model.add_all_qubit_quantum_error(
+        depolarizing_error(config.single_qubit_error, 1), ["rz", "sx", "x"]
+    )
+    model.add_all_qubit_quantum_error(
+        depolarizing_error(config.two_qubit_error, 2), ["cx"]
+    )
+    return model
+
+
 def solve_qaoa(
     distance_matrix: list[list[float]],
     *,
@@ -135,10 +148,11 @@ def solve_qaoa(
     gamma: float,
     config: QAOAConfig = QAOA_CONFIG,
     fresh: bool = False,
+    noisy: bool = False,
 ) -> QAOAResult:
     """Sample a closed tour or reuse a result for identical seeded inputs."""
     matrix = tuple(tuple(row) for row in distance_matrix)
-    key = (matrix, shots, beta, gamma, config)
+    key = (matrix, shots, beta, gamma, config, noisy)
     if not fresh:
         with _cache_lock:
             result = _result_cache.get(key)
@@ -147,7 +161,7 @@ def solve_qaoa(
                 return replace(result, tour=result.tour.copy(), counts=result.counts.copy(),
                                compute_ms=0.0, cached=True)
 
-    result = _run_qaoa(matrix, shots=shots, beta=beta, gamma=gamma, config=config)
+    result = _run_qaoa(matrix, shots=shots, beta=beta, gamma=gamma, config=config, noisy=noisy)
     if result.tour is not None:
         with _cache_lock:
             _result_cache[key] = replace(result, tour=result.tour.copy(), counts=result.counts.copy())
@@ -157,7 +171,7 @@ def solve_qaoa(
     return result
 
 
-def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConfig) -> QAOAResult:
+def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConfig, noisy: bool = False) -> QAOAResult:
     """Run QAOA and select the most frequent final measurement."""
     distances = np.asarray(matrix, dtype=float)
     if distances.ndim != 2 or distances.shape[0] != distances.shape[1] or len(distances) < 2:
@@ -208,8 +222,16 @@ def _run_qaoa(matrix, *, shots: int, beta: float, gamma: float, config: QAOAConf
         circuit = circuit.assign_parameters(optimum.optimal_point)
     # A single destination has one feasible assignment, so sample the initial X state.
     circuit.measure_all()
-    compiled = transpile(circuit, backend, seed_transpiler=config.seed)
-    counts = backend.run(compiled, shots=shots, seed_simulator=config.seed).result().get_counts()
+    # Match the gate basis for ideal and noisy runs so only the final noise differs.
+    # As in the companion notebook, angle optimization above remains ideal.
+    compiled = transpile(circuit, basis_gates=["rz", "sx", "x", "cx"],
+                         optimization_level=1, seed_transpiler=config.seed)
+    sampling_backend = (
+        AerSimulator(noise_model=build_noise_model(config),
+                     max_parallel_threads=config.max_parallel_threads)
+        if noisy else backend
+    )
+    counts = sampling_backend.run(compiled, shots=shots, seed_simulator=config.seed).result().get_counts()
     bitstring = max(counts, key=counts.get, default="")
     tour = decode_tour(bitstring, destinations)
     compute_ms = optimization_ms + (perf_counter() - started) * 1000

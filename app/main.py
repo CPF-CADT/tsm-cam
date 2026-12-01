@@ -23,7 +23,7 @@ from .classical.held_karp import held_karp_tour
 from .classical.places import geocode_offline, search_places
 from .classical.routes import make_leg_results, make_mock_route
 from .quantum.config import QAOA_CONFIG
-from .quantum.qaoa import solve_qaoa
+from .quantum.qaoa import decode_tour, solve_qaoa
 from .schemas import (
     GeocodeResult,
     QuantumRun,
@@ -248,14 +248,20 @@ def _solve_route(
     quantum_run = None
     quantum_ms = 0.0
     classical_solver_ms = 0.0
-    if solver == "quantum":
+    is_quantum = solver in ("quantum", "quantum_noisy")
+    if is_quantum:
+        noisy = solver == "quantum_noisy"
         result = solve_qaoa(
-            distances, gamma=request.gamma, beta=request.beta, shots=request.shots, fresh=fresh_quantum,
+            distances, gamma=request.gamma, beta=request.beta, shots=request.shots, fresh=fresh_quantum, noisy=noisy,
         )
+        valid_shots = sum(count for bits, count in result.counts.items()
+                          if decode_tour(bits, len(distances) - 1) is not None)
         if result.tour is None:
             raise HTTPException(
                 status_code=422,
-                detail="The most frequent quantum measurement did not encode a valid tour.",
+                detail=(f"The most frequent quantum measurement did not encode a valid tour. "
+                        f"Valid shots: {valid_shots}/{sum(result.counts.values())}. "
+                        f"Highest-frequency bitstring: {result.bitstring or 'none'}. No fallback used."),
             )
         tour = result.tour
         selected_bitstring = result.bitstring
@@ -270,11 +276,16 @@ def _solve_route(
             objective_evaluations=result.evaluations,
             seed=QAOA_CONFIG.seed,
             cached=result.cached,
+            noisy=noisy,
+            valid_shots=valid_shots,
+            single_qubit_error=QAOA_CONFIG.single_qubit_error if noisy else None,
+            two_qubit_error=QAOA_CONFIG.two_qubit_error if noisy else None,
         )
         message = (
             "QAOA selected the most frequently measured tour"
             if result.layers else "Sampled the only possible tour on one qubit"
         )
+        message += " (noisy simulation)" if noisy else " (ideal simulation)"
     else:
         classical_solver_started = time.perf_counter()
         tour = held_karp_tour(distances)
@@ -303,8 +314,8 @@ def _solve_route(
         top_measurements=dict(sorted(counts.items(), key=lambda item: item[1], reverse=True)[:10]),
         quantum_run=quantum_run,
         winner=solver,
-        quantum_ordered_names=ordered_names if solver == "quantum" else [],
-        quantum_distance_meters=route["distance"] if solver == "quantum" else None,
+        quantum_ordered_names=ordered_names if is_quantum else [],
+        quantum_distance_meters=route["distance"] if is_quantum else None,
         quantum_bitstring=selected_bitstring,
         classical_ordered_names=ordered_names if solver == "classical" else [],
         classical_distance_meters=route["distance"] if solver == "classical" else None,
@@ -348,9 +359,10 @@ def compare_routes(request: RouteComparisonRequest):
             results[solver] = SolverComparisonResult(solver=solver, error="The solver could not complete this route.")
 
     gap = None
-    if "classical" in results and "quantum" in results:
+    quantum_mode = next((mode for mode in ("quantum", "quantum_noisy") if mode in results), None)
+    if "classical" in results and quantum_mode is not None:
         classical = results["classical"].route
-        quantum = results["quantum"].route
+        quantum = results[quantum_mode].route
         if classical and quantum:
             exact = classical.distance_meters
             sampled = quantum.distance_meters

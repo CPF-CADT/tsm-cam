@@ -2,7 +2,7 @@ import { readRouteLocations } from './locations.js?v=20261128-13';
 import { frameRoute } from './map.js?v=20261128-17';
 import { showLocationMarkers } from './markers.js?v=20261128-15';
 import { showColoredRoute } from './route_layers.js?v=20261128-8';
-import { renderResult, showStatus } from './ui.js?v=20261128-13';
+import { renderResult, showStatus } from './ui.js?v=20261201-1';
 import { createRouteAnimation } from './animation.js?v=20261128-17';
 
 export function initializeRouteForm(views) {

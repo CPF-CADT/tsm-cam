@@ -71,10 +71,18 @@ export function renderResult(container, { route, error }) {
   ]];
   if (quantum) {
     rows.push(
+      ['Simulation', quantum.noisy ? 'Depolarizing gate noise' : 'Ideal (no gate noise)'],
+      ['Valid measurements', `${quantum.valid_shots ?? 0} / ${quantum.shots.toLocaleString()} shots`],
       ['Circuit', quantum.layers ? `${quantum.qubits} qubits · ${quantum.layers} QAOA layers` : '1 qubit · single route'],
       ['Selected bitstring', route.selected_bitstring],
       ['Selected measurement', `${quantum.selected_count.toLocaleString()} / ${quantum.shots.toLocaleString()} shots`]
     );
+    if (quantum.noisy) {
+      rows.push(
+        ['1-qubit gate error', `${(quantum.single_qubit_error * 100).toFixed(2)}%`],
+        ['2-qubit gate error', `${(quantum.two_qubit_error * 100).toFixed(2)}%`]
+      );
+    }
     if (quantum.layers) {
       const evaluations = quantum.cached ? 'original evaluations' : 'objective evaluations';
       rows.push(['CVaR α', `${quantum.cvar_alpha} · ${quantum.objective_evaluations} ${evaluations}`]);

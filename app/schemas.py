@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from .quantum.config import QAOA_CONFIG
 
-SolverMode = Literal["quantum", "classical"]
+SolverMode = Literal["quantum", "quantum_noisy", "classical"]
 
 
 class PickedPoint(BaseModel):
@@ -54,6 +54,10 @@ class QuantumRun(BaseModel):
     objective_evaluations: int
     seed: int
     cached: bool = False
+    noisy: bool = False
+    valid_shots: int | None = None
+    single_qubit_error: float | None = None
+    two_qubit_error: float | None = None
 
 
 class RouteResponse(BaseModel):
@@ -73,7 +77,7 @@ class RouteResponse(BaseModel):
     top_measurements: dict[str, int] = Field(default_factory=dict)
     quantum_run: QuantumRun | None = None
     validation_enabled: bool = False
-    winner: Literal["quantum", "classical", "tie"] = "quantum"
+    winner: Literal["quantum", "quantum_noisy", "classical", "tie"] = "quantum"
     quantum_ordered_names: list[str] = Field(default_factory=list)
     quantum_distance_meters: float | None = None
     quantum_repeated_segments: list[str] = Field(default_factory=list)
