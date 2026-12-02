@@ -54,7 +54,13 @@ export function initializeRouteForm(views) {
       const response = await fetch('/api/routes/compare', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
       });
-      const data = await response.json();
+      const responseText = await response.text();
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        throw new Error(`Server returned a non-JSON response (${response.status}). The ZNE run may have timed out; check the backend console.`);
+      }
       if (submittedVersion !== selectionVersion) return;
       if (!response.ok) {
         const detail = Array.isArray(data.detail) ? data.detail.map(item => item.msg).join(' · ') : data.detail;
