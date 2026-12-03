@@ -20,6 +20,10 @@ htmlcov/
 .vscode/
 .idea/
 
+# Local Codex agent configuration
+/.codex/agents/
+/AGENTS.md
+
 # Large generated/offline map assets
 offline-data/*.osm.pbf
 offline-data/*.osrm*
