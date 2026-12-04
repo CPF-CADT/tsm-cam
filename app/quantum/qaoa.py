@@ -138,24 +138,9 @@ def solve_qaoa(
     fresh: bool = False,
     with_error: bool = False,
 ) -> QAOAResult:
-    """Sample a closed tour or reuse a result for identical seeded inputs."""
+    """Run QAOA and sample a closed tour for every request."""
     matrix = tuple(tuple(row) for row in distance_matrix)
-    key = (matrix, shots, beta, gamma, config, with_error)
-    if not fresh:
-        with _cache_lock:
-            result = _result_cache.get(key)
-            if result is not None:
-                _result_cache.move_to_end(key)
-                return replace(result, tour=result.tour.copy(), counts=result.counts.copy(),
-                               compute_ms=0.0, cached=True)
-
     result = _run_qaoa(matrix, shots=shots, beta=beta, gamma=gamma, config=config, with_error=with_error)
-    if result.tour is not None:
-        with _cache_lock:
-            _result_cache[key] = replace(result, tour=result.tour.copy(), counts=result.counts.copy())
-            _result_cache.move_to_end(key)
-            if len(_result_cache) > QAOA_CACHE_SIZE:
-                _result_cache.popitem(last=False)
     return result
 
 

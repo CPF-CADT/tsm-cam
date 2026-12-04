@@ -64,10 +64,9 @@ export function renderResult(container, { route, error }) {
   container.append(order, metrics);
 
   const quantum = route.quantum_run;
-  const computeMs = quantum ? route.timings_ms.quantum_qaoa : route.timings_ms.classical_solver;
   const rows = [[
-    quantum ? 'Quantum compute' : 'Held–Karp compute',
-    quantum?.cached ? 'Cached result' : formatComputeTime(computeMs)
+    quantum ? 'Quantum duration' : 'Held–Karp duration',
+    formatFlightTime(route.duration_seconds)
   ]];
   if (quantum) {
     rows.push(
