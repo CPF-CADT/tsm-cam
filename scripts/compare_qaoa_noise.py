@@ -13,7 +13,7 @@ from qiskit_optimization.minimum_eigensolvers import QAOA
 
 from app.classical.distances import build_straight_distance_matrix
 from app.classical.places import geocode_offline
-from app.quantum.noise_models import build_calibrated_simulator, build_depolarizing_noise
+from scripts.noise_models import build_calibrated_simulator, build_depolarizing_noise
 from app.quantum.qaoa import create_graph, create_hamiltonian
 
 

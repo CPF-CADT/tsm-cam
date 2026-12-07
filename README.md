@@ -11,6 +11,44 @@ TSM-CAM compares quantum and classical route optimization for Cambodia. Choose a
 | Quantum · QAOA | Uses Qiskit Aer to simulate a circuit with a permutation-swap mixer. It decodes the most frequently measured bitstring into a route. |
 | Classical · Held–Karp | Uses dynamic programming to find the exact shortest tour on the same distance matrix. |
 
+## Core Application Structure
+
+This tree shows the core backend and frontend files. The quantum and classical implementations are in `app/quantum/` and `app/classical/`, respectively. `app/main.py` is the entry point that connects these components. Other files omitted from this tree are used for testing.
+
+```text
+tsm-cam/
+├── app/                      # Python backend
+│   ├── main.py               # FastAPI entry point and endpoints
+│   ├── schemas.py            # Request and response models
+│   ├── classical/            # Locations, distances, and classical optimization
+│   │   ├── locations.py
+│   │   ├── places.py
+│   │   ├── distances.py
+│   │   ├── held_karp.py
+│   │   └── routes.py
+│   └── quantum/              # Quantum route optimization
+│       ├── qaoa.py
+│       ├── config.py
+├── templates/                # Frontend HTML
+│   └── index.html
+└── static/                   # Frontend styles and JavaScript
+    ├── style.css
+    ├── scripts/
+    │   ├── app.js
+    │   ├── config.js
+    │   ├── state.js
+    │   ├── map.js
+    │   ├── markers.js
+    │   ├── route_layers.js
+    │   ├── animation.js
+    │   ├── form.js
+    │   ├── locations.js
+    │   └── ui.js
+    └── vendor/               # Bundled map libraries
+        ├── leaflet/
+        └── maplibre/
+```
+
 ## Run locally
 
 From the repository root:
