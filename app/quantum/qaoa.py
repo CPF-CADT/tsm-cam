@@ -38,7 +38,6 @@ def solve_qaoa(
     beta: float,
     gamma: float,
     config: QAOAConfig = QAOA_CONFIG,
-    fresh: bool = False,
     with_error: bool = False,
 ) -> QAOAResult:
     """Run QAOA and select the most frequent final measurement."""
