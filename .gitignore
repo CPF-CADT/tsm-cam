@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 .notebook-deps/
 venv/
+.venv-win/
 env/
 
 # Environment and local configuration

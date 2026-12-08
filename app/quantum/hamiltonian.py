@@ -21,11 +21,7 @@ def create_graph(distance_matrix):
     return graph
 
 
-def create_hamiltonian(graph):
-    """Build the full-city TSP Hamiltonian used by the earlier notebooks."""
-    quadratic_program = Tsp(graph).to_quadratic_program()
-    qubo = QuadraticProgramToQubo().convert(quadratic_program)
-    return to_ising(qubo)
+
 
 
 def fixed_depot_hamiltonian(distances: np.ndarray) -> SparsePauliOp:
