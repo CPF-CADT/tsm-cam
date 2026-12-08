@@ -2,6 +2,11 @@
 
 TSM-CAM compares quantum and classical route optimization for Cambodia. Choose a depot and up to three destinations, then click **Optimize route** to see both round trips on separate maps. The app uses straight-line Haversine distances and shows each solver's route, distance, estimated flight time, and compute time.
 
+## AI Usage Declaration
+
+Artificial intelligence tools were used during the development of this project. For details about the tools refer to
+[AI_USAGE.md](./AI_USAGE.md).
+
 **[Try the cloud demo](https://tsm-cam.onrender.com/)** · [Health check](https://tsm-cam.onrender.com/api/health)
 
 ## Solvers
