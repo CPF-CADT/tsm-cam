@@ -48,7 +48,7 @@ def _solve_route(
     classical_solver_ms = 0.0
     if solver in ("quantum", "quantum_error"):
         result = solve_qaoa(
-            distances, gamma=request.gamma, beta=request.beta, shots=request.shots, fresh=fresh_quantum,
+            distances, gamma=request.gamma, beta=request.beta, shots=request.shots,
             with_error=solver == "quantum_error",
         )
         if result.tour is None:
