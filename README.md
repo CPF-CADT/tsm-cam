@@ -23,17 +23,24 @@ This tree shows the core backend and frontend files. The quantum and classical i
 ```text
 tsm-cam/
 ├── app/                      # Python backend
-│   ├── main.py               # FastAPI entry point and endpoints
+│   ├── main.py               # FastAPI setup, solver dispatch, and route endpoints
 │   ├── schemas.py            # Request and response models
-│   ├── classical/            # Locations, distances, and classical optimization
-│   │   ├── locations.py
-│   │   ├── places.py
-│   │   ├── distances.py
-│   │   ├── held_karp.py
-│   │   └── routes.py
+│   ├── map/                  # Map services and route display data
+│   │   ├── api.py            # Map page, tiles, and location endpoints
+│   │   ├── locations.py      # Geocoding, boundaries, and OSRM adapters
+│   │   ├── places.py         # Offline place search
+│   │   └── routes.py         # Route geometry and leg formatting
+│   ├── classical/            # Input preparation and classical optimization
+│   │   ├── preparation.py    # Input names/pins → coordinates → distance matrix
+│   │   ├── distances.py      # Haversine formula and weighted adjacency matrix
+│   │   └── held_karp.py      # Exact shortest round trip
 │   └── quantum/              # Quantum route optimization
-│       ├── qaoa.py
-│       ├── config.py
+│       ├── qaoa.py           # QAOA optimization, sampling, and results
+│       ├── config.py         # Quantum experiment settings
+│       ├── hamiltonian.py    # Graph, QUBO, and Ising encoding
+│       ├── mixer.py          # Feasibility-preserving permutation mixer
+│       ├── decoding.py       # Bitstring validation and tour decoding
+│       └── noise.py          # Noise model, circuit folding, and ZNE
 ├── templates/                # Frontend HTML
 │   └── index.html
 └── static/                   # Frontend styles and JavaScript
