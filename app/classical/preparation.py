@@ -7,7 +7,7 @@ import time
 from ..map.locations import geocode_many
 from ..map.places import geocode_offline
 from ..schemas import RouteInputs
-from .distances import build_straight_distance_matrix
+from .distances import build_stwraight_distance_matrix
 
 
 class DuplicateLocationsError(ValueError):
